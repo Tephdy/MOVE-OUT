@@ -464,7 +464,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Management Signature (Draw below)</label>
+          <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Property Representative Signature (Draw below)</label>
           <div class="signature-pad-container relative">
             <canvas id="editSigCanvas" class="signature-pad"></canvas>
             <button type="button" onclick="clearEditSig()" class="clear-sig-btn">Clear</button>
@@ -893,17 +893,24 @@
             </div>
           </div>
 
-          <!-- Custom Signatures Layout -->
+          <!-- Custom Signatures Layout — Management signature placed above the Requested By name line -->
           <div class="custom-sig-grid">
-            <!-- Row 1 -->
+            <!-- Row 1: Requested By with management signature above the NAME only -->
             <div class="custom-sig-row">
-              <div class="custom-sig-item">
+              <!-- Custom left item to hold signature over the name -->
+              <div class="custom-sig-item" style="position: relative;">
+                <!-- Signature image container aligned above the line (to the right of the label) -->
+                <div style="position: absolute; left: 135px; right: 0; bottom: 20px; height: 40px; display: flex; justify-content: center; align-items: flex-end;">
+                  <img id="outMgmtSignature" style="display:none; height: 40px; max-width: 90%; object-fit: contain;" src="">
+                </div>
+                <!-- Label and line -->
                 <span class="custom-sig-label">✓ REQUESTED BY:</span>
                 <div class="custom-sig-line-container">
                   <div class="custom-sig-border"></div>
                   <span id="outReqBy" class="custom-sig-text"></span>
                 </div>
               </div>
+              
               <div class="custom-sig-item">
                 <span class="custom-sig-label">APPROVED BY:</span>
                 <div class="custom-sig-line-container">
@@ -922,7 +929,7 @@
                 </div>
               </div>
             </div>
-            <!-- Row 3 -->
+            <!-- Row 3: Tenants Signature line only -->
             <div class="custom-sig-row">
               <div class="custom-sig-item">
                 <span class="custom-sig-label">✓ TENANTS SIGNATURE:</span>
@@ -931,12 +938,7 @@
                 </div>
               </div>
               <div class="custom-sig-item">
-                <span class="custom-sig-label">MANAGEMENT SIGNATURE:</span>
-                <div class="custom-sig-line-container">
-                  <div class="custom-sig-border"></div>
-                  <!-- The drawn signature image will be injected here -->
-                  <img id="outMgmtSignature" class="custom-sig-img" style="display:none;" src="">
-                </div>
+                <!-- Empty second column to maintain layout -->
               </div>
             </div>
           </div>
@@ -1583,7 +1585,7 @@
         safeSetText('outChkBy', bill.chkBy || '');
         safeSetText('outAppBy', bill.appBy || '');
 
-        // Handle drawn signature
+        // Handle drawn signature — now positioned above the Requested By name line
         const sigImg = document.getElementById('outMgmtSignature');
         if (bill.mgmtSignature && bill.mgmtSignature.startsWith('data:image')) {
           sigImg.src = bill.mgmtSignature;
