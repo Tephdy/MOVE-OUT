@@ -959,9 +959,9 @@
 
   <script>
     // ================= CONFIGURATION =================
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwhWUEp_DTNv34ID4BFrqJ9DrSpmxDIndDTi3PkJbdkrkMgUPDi0kjRmoZT64A71IOEpg/exec';
-    const ROOT_FOLDER_ID = '1EkR0jMMYP5f03aMsiXo2AUMF_BxIYra3'; 
-    
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbycBTNztyT6OqB6mfRW5gLZcZfGVI3aWTvIMTSxt2nk8sNJsOELBv-9obg2WtBnX3TR/exec';
+    const ROOT_FOLDER_ID = '1EkR0jMMYP5f03aMsiXo2AUMF_BxIYra3';
+
     const PROPERTIES = ['ECO 1', 'ECO 2', 'GREEN', 'HOMEY', 'ADI', 'KALAYAAN', 'PLEASANT', 'DREAM', 'PENTHAUZ'];
     const DEFAULT_PROPERTY = 'ECO 1';
 
@@ -979,20 +979,20 @@
     document.addEventListener('DOMContentLoaded', () => {
       const addCanvas = document.getElementById('addSigCanvas');
       const editCanvas = document.getElementById('editSigCanvas');
-      
+
       function resizeCanvas(canvas) {
-        const ratio =  Math.max(window.devicePixelRatio || 1, 1);
+        const ratio = Math.max(window.devicePixelRatio || 1, 1);
         canvas.width = canvas.offsetWidth * ratio;
         canvas.height = canvas.offsetHeight * ratio;
-        canvas.getContext("2d").scale(ratio, ratio);
+        canvas.getContext('2d').scale(ratio, ratio);
       }
 
       if (addCanvas && editCanvas) {
-          resizeCanvas(addCanvas);
-          resizeCanvas(editCanvas);
-          
-          addSigPad = new SignaturePad(addCanvas, { backgroundColor: 'rgba(255, 255, 255, 0)' });
-          editSigPad = new SignaturePad(editCanvas, { backgroundColor: 'rgba(255, 255, 255, 0)' });
+        resizeCanvas(addCanvas);
+        resizeCanvas(editCanvas);
+
+        addSigPad = new SignaturePad(addCanvas, { backgroundColor: 'rgba(255, 255, 255, 0)' });
+        editSigPad = new SignaturePad(editCanvas, { backgroundColor: 'rgba(255, 255, 255, 0)' });
       }
     });
 
@@ -1002,7 +1002,7 @@
 
     window.clearEditSig = function() {
       if (editSigPad) editSigPad.clear();
-      existingSignatureUrl = ''; 
+      existingSignatureUrl = '';
     };
 
     const tabs = document.querySelectorAll('.office-tab');
@@ -1037,17 +1037,33 @@
       }
     }
 
+    async function postToAppsScript(payload) {
+      const response = await fetch(APPS_SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+
+      const rawText = await response.text();
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${rawText.slice(0, 200)}`);
+      }
+
+      try {
+        return JSON.parse(rawText);
+      } catch (parseError) {
+        console.error('Non-JSON response from Apps Script:', rawText);
+        throw new Error('Invalid response from server. Check that APPS_SCRIPT_URL points to the latest Web App /exec deployment.');
+      }
+    }
+
     async function initDatabase() {
       document.getElementById('loadingOverlay').classList.remove('hidden');
       document.getElementById('loadingOverlay').classList.add('flex');
-      document.getElementById('loadingText').textContent = "Loading Data from Google Sheets...";
+      document.getElementById('loadingText').textContent = 'Loading Data from Google Sheets...';
 
       try {
-        const response = await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          body: JSON.stringify({ action: 'load' })
-        });
-        const res = await response.json();
+        const res = await postToAppsScript({ action: 'load' });
 
         if (res.success) {
           appData = res.data;
@@ -1058,24 +1074,24 @@
               if (!bill.status) bill.status = 'Pending';
               if (!bill.dateSent) bill.dateSent = '';
               if (!bill.property || !PROPERTIES.includes(bill.property)) bill.property = tabName;
-              
+
               bill.moveOutDate = bill.moveOutDate || '';
               bill.reason = bill.reason || '';
               bill.address = bill.address || '';
               bill.contact = bill.contact || '';
               bill.email = bill.email || '';
               bill.notes = bill.notes || '';
-              
+
               bill.rentRem = bill.rentRem || '';
               bill.electricRem = bill.electricRem || '';
               bill.waterRem = bill.waterRem || '';
               bill.repairsRem = bill.repairsRem || '';
               bill.repairsDesc = bill.repairsDesc || '';
-              
+
               bill.reqBy = bill.reqBy || '';
               bill.chkBy = bill.chkBy || '';
               bill.appBy = bill.appBy || '';
-              bill.mgmtSignature = bill.mgmtSignature || ''; 
+              bill.mgmtSignature = bill.mgmtSignature || '';
             });
           }
 
@@ -1087,11 +1103,11 @@
           renderTabs();
           renderSpreadsheet();
         } else {
-          alert("Failed to load database: " + res.error);
+          alert('Failed to load database: ' + res.error);
         }
       } catch (error) {
         console.error(error);
-        alert("Could not connect to the Google Apps Script.");
+        alert('Could not connect to the Google Apps Script: ' + error.message);
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
         document.getElementById('loadingOverlay').classList.remove('flex');
@@ -1100,38 +1116,34 @@
 
     async function syncToDatabase(bill, tabName, actionType) {
       try {
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          body: JSON.stringify({
-            action: actionType, 
-            tabName: tabName,
-            tenantName: bill.tenantName,
-            property: bill.property,
-            unitNo: bill.unitNo,
-            moveOutDate: bill.moveOutDate,
-            reason: bill.reason,
-            address: bill.address,
-            contact: bill.contact,
-            email: bill.email,
-            notes: bill.notes,
-            rentRem: bill.rentRem || '',
-            electricRem: bill.electricRem || '',
-            waterRem: bill.waterRem || '',
-            repairsRem: bill.repairsRem || '',
-            repairsDesc: bill.repairsDesc || '',
-            reqBy: bill.reqBy || '',
-            chkBy: bill.chkBy || '',
-            appBy: bill.appBy || '',
-            mgmtSignature: bill.mgmtSignature || '',
-            status: bill.status,
-            pdfUrl: bill.pdfUrl || '',
-            dateSent: bill.dateSent || ''
-          })
+        return await postToAppsScript({
+          action: actionType,
+          tabName: tabName,
+          tenantName: bill.tenantName,
+          property: bill.property,
+          unitNo: bill.unitNo,
+          moveOutDate: bill.moveOutDate,
+          reason: bill.reason,
+          address: bill.address,
+          contact: bill.contact,
+          email: bill.email,
+          notes: bill.notes,
+          rentRem: bill.rentRem || '',
+          electricRem: bill.electricRem || '',
+          waterRem: bill.waterRem || '',
+          repairsRem: bill.repairsRem || '',
+          repairsDesc: bill.repairsDesc || '',
+          reqBy: bill.reqBy || '',
+          chkBy: bill.chkBy || '',
+          appBy: bill.appBy || '',
+          mgmtSignature: bill.mgmtSignature || '',
+          status: bill.status,
+          pdfUrl: bill.pdfUrl || '',
+          dateSent: bill.dateSent || ''
         });
-        return await res.json();
       } catch (e) {
         console.error(e);
-        return { success: false };
+        return { success: false, error: e.message };
       }
     }
 
@@ -1179,10 +1191,10 @@
         const tabBtn = document.createElement('button');
         tabBtn.className = `px-4 py-2 rounded-t-lg font-bold text-sm transition-colors border-b-2 whitespace-nowrap ${isActive ? 'bg-white border-blue-600 text-blue-700 shadow-sm' : 'bg-slate-200 border-transparent text-slate-600 hover:bg-slate-300'}`;
         tabBtn.textContent = tabName;
-        
+
         tabBtn.addEventListener('click', () => {
           activeTab = tabName;
-          document.getElementById('searchInput').value = ''; 
+          document.getElementById('searchInput').value = '';
           document.getElementById('statusFilter').value = 'ALL';
           renderTabs();
           renderSpreadsheet();
@@ -1195,7 +1207,7 @@
     function renderSpreadsheet() {
       const spreadsheetBody = document.getElementById('spreadsheetBody');
       spreadsheetBody.innerHTML = '';
-      
+
       let pending = 0, generated = 0, sent = 0;
 
       if (!activeTab || !appData[activeTab] || appData[activeTab].length === 0) {
@@ -1217,7 +1229,7 @@
       });
 
       const filteredBills = bills.filter(b => {
-        const matchesSearch = (b.tenantName || '').toLowerCase().includes(searchTerm) 
+        const matchesSearch = (b.tenantName || '').toLowerCase().includes(searchTerm)
           || (b.unitNo || '').toLowerCase().includes(searchTerm);
         const matchesStatus = (statusValue === 'ALL') || (b.status === statusValue);
         return matchesSearch && matchesStatus;
@@ -1237,13 +1249,13 @@
           const isDisabled = bill.status !== 'Sent';
           const disabledAttr = isDisabled ? 'disabled' : '';
           const safeName = escapeJsArg(bill.tenantName);
-          
+
           let dateSentHtml = '';
           if (bill.dateSent && bill.dateSent !== '') {
             try {
               const cleanDateStr = bill.dateSent.split('T')[0];
               dateSentHtml = `<input type="date" class="table-date-input" value="${cleanDateStr}" ${disabledAttr} onchange="updateDateSent('${safeName}', this.value)">`;
-            } catch(e) {
+            } catch (e) {
               dateSentHtml = `<input type="date" class="table-date-input" ${disabledAttr} onchange="updateDateSent('${safeName}', this.value)">`;
             }
           } else {
@@ -1279,18 +1291,18 @@
               </div>`;
           }
 
-          const repairDisplay = bill.repairsDesc ? `${bill.repairsDesc} ${bill.repairsRem ? '(₱'+bill.repairsRem+')' : ''}` : (bill.repairsRem || '—');
+          const repairDisplay = bill.repairsDesc ? `${bill.repairsDesc} ${bill.repairsRem ? '(₱' + bill.repairsRem + ')' : ''}` : (bill.repairsRem || '—');
 
           const tr = document.createElement('tr');
-          tr.className = "hover:bg-slate-50 transition-colors";
+          tr.className = 'hover:bg-slate-50 transition-colors';
 
           tr.innerHTML = `
             <td class="px-4 py-3 font-medium text-slate-800">${bill.tenantName}</td>
             <td class="px-4 py-3 text-slate-600">${bill.unitNo || ''}</td>
             <td class="px-4 py-3 text-slate-600">${formatDisplayDate(bill.moveOutDate)}</td>
-            <td class="px-4 py-3 text-slate-600 text-right">${bill.rentRem ? '₱'+bill.rentRem : '—'}</td>
-            <td class="px-4 py-3 text-slate-600 text-right">${bill.electricRem ? '₱'+bill.electricRem : '—'}</td>
-            <td class="px-4 py-3 text-slate-600 text-right">${bill.waterRem ? '₱'+bill.waterRem : '—'}</td>
+            <td class="px-4 py-3 text-slate-600 text-right">${bill.rentRem ? '₱' + bill.rentRem : '—'}</td>
+            <td class="px-4 py-3 text-slate-600 text-right">${bill.electricRem ? '₱' + bill.electricRem : '—'}</td>
+            <td class="px-4 py-3 text-slate-600 text-right">${bill.waterRem ? '₱' + bill.waterRem : '—'}</td>
             <td class="px-4 py-3 text-slate-600 text-right text-xs">${repairDisplay}</td>
             <td class="px-4 py-3 text-slate-600 text-xs">${bill.reqBy || '—'}</td>
             <td class="px-4 py-3 text-slate-600 text-xs">${bill.chkBy || '—'}</td>
@@ -1310,7 +1322,7 @@
     }
 
     window.openAddModal = function() {
-      if (!activeTab) return alert("Select a tab first.");
+      if (!activeTab) return alert('Select a tab first.');
       isAddMode = true;
       currentEditingForm = null;
       document.getElementById('editTenantName').value = '';
@@ -1333,9 +1345,9 @@
       document.getElementById('editNotes').value = '';
       document.getElementById('editStatus').value = 'Pending';
       document.getElementById('editDateSent').value = '';
-      if(editSigPad) editSigPad.clear();
+      if (editSigPad) editSigPad.clear();
       existingSignatureUrl = '';
-      
+
       document.getElementById('editModal').querySelector('h3').lastChild.textContent = ' Add Move Out Form';
       document.getElementById('editModal').classList.remove('hidden');
       document.getElementById('editModal').classList.add('flex');
@@ -1344,7 +1356,7 @@
     window.openEditModal = function(tenantName) {
       if (!activeTab) return;
       const bill = appData[activeTab].find(b => b.tenantName === tenantName);
-      if (!bill) return alert("Form not found.");
+      if (!bill) return alert('Form not found.');
       isAddMode = false;
       currentEditingForm = bill;
 
@@ -1368,8 +1380,8 @@
       document.getElementById('editNotes').value = bill.notes || '';
       document.getElementById('editStatus').value = bill.status || 'Pending';
       document.getElementById('editDateSent').value = toDateInputValue(bill.dateSent);
-      
-      if(editSigPad) editSigPad.clear();
+
+      if (editSigPad) editSigPad.clear();
       existingSignatureUrl = bill.mgmtSignature || '';
 
       const modal = document.getElementById('editModal');
@@ -1388,10 +1400,10 @@
 
     window.saveEdit = async function() {
       const name = document.getElementById('editTenantName').value.trim();
-      if (!name) return alert("Tenant name is required.");
+      if (!name) return alert('Tenant name is required.');
 
       const property = document.getElementById('editProperty').value;
-      if (!PROPERTIES.includes(property)) return alert("Please select a valid property.");
+      if (!PROPERTIES.includes(property)) return alert('Please select a valid property.');
 
       const unitNo = document.getElementById('editUnitNo').value.trim();
       const moveOutDate = document.getElementById('editMoveOutDate').value;
@@ -1457,11 +1469,11 @@
           await syncToDatabase(newForm, targetTab, 'save');
           activeTab = targetTab;
         } else {
-          if (!currentEditingForm) throw new Error("No form selected.");
+          if (!currentEditingForm) throw new Error('No form selected.');
           const originalName = currentEditingForm.tenantName;
           const originalTab = activeTab;
           const propertyChanged = property !== originalTab;
-          
+
           if (!propertyChanged && name !== originalName && appData[originalTab].some(b => b.tenantName === name)) {
             throw new Error(`Another form with this tenant name already exists in "${originalTab}".`);
           }
@@ -1491,10 +1503,7 @@
           };
 
           if (propertyChanged) {
-            await fetch(APPS_SCRIPT_URL, {
-              method: 'POST',
-              body: JSON.stringify({ action: 'delete', tabName: originalTab, tenantName: originalName })
-            });
+            await postToAppsScript({ action: 'delete', tabName: originalTab, tenantName: originalName });
             const oldIdx = appData[originalTab].findIndex(b => b.tenantName === originalName);
             if (oldIdx !== -1) appData[originalTab].splice(oldIdx, 1);
 
@@ -1507,10 +1516,7 @@
             activeTab = targetTab;
           } else {
             if (name !== originalName) {
-              await fetch(APPS_SCRIPT_URL, {
-                method: 'POST',
-                body: JSON.stringify({ action: 'delete', tabName: originalTab, tenantName: originalName })
-              });
+              await postToAppsScript({ action: 'delete', tabName: originalTab, tenantName: originalName });
               const idx = appData[originalTab].findIndex(b => b.tenantName === originalName);
               if (idx !== -1) appData[originalTab][idx] = updated;
               await syncToDatabase(updated, targetTab, 'save');
@@ -1527,7 +1533,7 @@
         renderSpreadsheet();
       } catch (err) {
         console.error(err);
-        alert("Error: " + err.message);
+        alert('Error: ' + err.message);
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
         document.getElementById('loadingOverlay').classList.remove('flex');
@@ -1537,7 +1543,7 @@
     window.deleteBill = async function(tenantName) {
       if (!activeTab) return;
       const idx = appData[activeTab].findIndex(b => b.tenantName === tenantName);
-      if (idx === -1) return alert("Form not found.");
+      if (idx === -1) return alert('Form not found.');
       const bill = appData[activeTab][idx];
 
       const confirmDelete = confirm(`Delete move out form for "${tenantName}" (Unit ${bill.unitNo}) from "${activeTab}" tab? This will remove the row from Google Sheets and cannot be undone.`);
@@ -1548,20 +1554,16 @@
       document.getElementById('loadingText').textContent = `Deleting ${tenantName}...`;
 
       try {
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: 'POST',
-          body: JSON.stringify({ action: 'delete', tabName: activeTab, tenantName })
-        });
-        const resData = await res.json();
+        const resData = await postToAppsScript({ action: 'delete', tabName: activeTab, tenantName });
         if (resData.success) {
           appData[activeTab].splice(idx, 1);
           renderSpreadsheet();
         } else {
-          alert("Failed to delete: " + (resData.error || "Unknown error"));
+          alert('Failed to delete: ' + (resData.error || 'Unknown error'));
         }
       } catch (e) {
         console.error(e);
-        alert("Error deleting form: " + e.message);
+        alert('Error deleting form: ' + e.message);
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
         document.getElementById('loadingOverlay').classList.remove('flex');
@@ -1620,12 +1622,12 @@
       try {
         populateFormTemplate(bill);
       } catch (err) {
-        throw new Error("Failed to populate template: " + err.message);
+        throw new Error('Failed to populate template: ' + err.message);
       }
 
       try {
         if (typeof html2canvas === 'undefined') {
-          throw new Error("html2canvas library not loaded.");
+          throw new Error('html2canvas library not loaded.');
         }
         const formPage = document.getElementById('form-page');
         return await html2canvas(formPage, {
@@ -1634,14 +1636,14 @@
           windowWidth: 1000
         });
       } catch (err) {
-        throw new Error("Canvas rendering failed: " + err.message);
+        throw new Error('Canvas rendering failed: ' + err.message);
       }
     }
 
     async function generatePDFDoc(bill) {
       try {
         if (typeof window.jspdf === 'undefined') {
-          throw new Error("jsPDF library not loaded.");
+          throw new Error('jsPDF library not loaded.');
         }
         const canvas = await renderFormCanvas(bill);
         const { jsPDF } = window.jspdf;
@@ -1650,7 +1652,7 @@
         doc.addImage(imgData, 'JPEG', 0, 0, 216, 356);
         return doc;
       } catch (err) {
-        throw new Error("Canvas/PDF rendering failed: " + err.message);
+        throw new Error('Canvas/PDF rendering failed: ' + err.message);
       }
     }
 
@@ -1659,7 +1661,7 @@
       return await new Promise((resolve, reject) => {
         canvas.toBlob((blob) => {
           if (blob) resolve(blob);
-          else reject(new Error("Failed to convert form to PNG image."));
+          else reject(new Error('Failed to convert form to PNG image.'));
         }, 'image/png', 1.0);
       });
     }
@@ -1667,7 +1669,7 @@
     window.downloadImageSingle = async function(tenantName) {
       if (!activeTab) return;
       const bill = appData[activeTab].find(b => b.tenantName === tenantName);
-      if (!bill) return alert("Form not found.");
+      if (!bill) return alert('Form not found.');
 
       document.getElementById('loadingOverlay').classList.remove('hidden');
       document.getElementById('loadingOverlay').classList.add('flex');
@@ -1680,7 +1682,7 @@
         triggerDownloadUrl(url, fileName);
       } catch (error) {
         console.error(error);
-        alert("Error downloading image: " + error.message);
+        alert('Error downloading image: ' + error.message);
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
         document.getElementById('loadingOverlay').classList.remove('flex');
@@ -1693,32 +1695,22 @@
       const propertyName = bill.property || activeTab;
       const base64Data = doc.output('datauristring').split(',')[1];
 
-      const uploadRes = await fetch(APPS_SCRIPT_URL, {
-        method: 'POST',
-        body: JSON.stringify({
-          action: 'uploadPdf',
-          fileName: fileName,
-          base64: base64Data,
-          rootFolderId: ROOT_FOLDER_ID,
-          propertyName: propertyName,
-          monthName: monthName,
-          tenantName: bill.tenantName
-        })
+      const uploadData = await postToAppsScript({
+        action: 'uploadPdf',
+        fileName: fileName,
+        base64: base64Data,
+        rootFolderId: ROOT_FOLDER_ID,
+        propertyName: propertyName,
+        monthName: monthName,
+        tenantName: bill.tenantName
       });
-
-      let uploadData;
-      try {
-        uploadData = await uploadRes.json();
-      } catch (parseError) {
-        throw new Error("Invalid response from server. Check Apps Script deployment.");
-      }
 
       const isSuccess = uploadData && (uploadData.success === true || (uploadData.data && uploadData.data.success === true));
       const fileUrl = uploadData && (uploadData.fileUrl || (uploadData.data && uploadData.data.fileUrl));
-      
+
       if (!isSuccess || !fileUrl) {
         const detail = uploadData ? (uploadData.error || uploadData.message || JSON.stringify(uploadData)) : 'Empty response';
-        throw new Error("Upload failed: " + detail);
+        throw new Error('Upload failed: ' + detail);
       }
 
       return fileUrl;
@@ -1728,7 +1720,7 @@
       const billIndex = appData[activeTab].findIndex(b => b.tenantName === tenantName);
       if (billIndex === -1) return;
       const bill = appData[activeTab][billIndex];
-      
+
       document.getElementById('loadingOverlay').classList.remove('hidden');
       document.getElementById('loadingOverlay').classList.add('flex');
       document.getElementById('loadingText').textContent = `Generating PDF for ${bill.tenantName}...`;
@@ -1739,11 +1731,11 @@
         bill.pdfUrl = await uploadPdfToDrive(bill, doc);
 
         bill.status = 'Generated';
-        renderSpreadsheet(); 
+        renderSpreadsheet();
         await syncToDatabase(bill, activeTab, 'update');
       } catch (error) {
         console.error(error);
-        alert("Error generating PDF: " + error.message);
+        alert('Error generating PDF: ' + error.message);
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
         document.getElementById('loadingOverlay').classList.remove('flex');
@@ -1754,7 +1746,7 @@
       const billIndex = appData[activeTab].findIndex(b => b.tenantName === tenantName);
       if (billIndex === -1) return;
       const bill = appData[activeTab][billIndex];
-      
+
       document.getElementById('loadingOverlay').classList.remove('hidden');
       document.getElementById('loadingOverlay').classList.add('flex');
       document.getElementById('loadingText').textContent = `Regenerating PDF for ${bill.tenantName}...`;
@@ -1763,12 +1755,12 @@
         const doc = await generatePDFDoc(bill);
         document.getElementById('loadingText').textContent = `Re-uploading to Drive...`;
         bill.pdfUrl = await uploadPdfToDrive(bill, doc);
-        
+
         renderSpreadsheet();
         await syncToDatabase(bill, activeTab, 'update');
       } catch (error) {
         console.error(error);
-        alert("Error regenerating PDF: " + error.message);
+        alert('Error regenerating PDF: ' + error.message);
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
         document.getElementById('loadingOverlay').classList.remove('flex');
@@ -1776,12 +1768,12 @@
     };
 
     document.getElementById('batchGenerateBtn').addEventListener('click', async () => {
-      if (!activeTab) return alert("No active tab selected.");
-      
+      if (!activeTab) return alert('No active tab selected.');
+
       const pendingBills = appData[activeTab].filter(b => b.status === 'Pending');
-      
+
       if (pendingBills.length === 0) {
-        return alert("There are no Pending forms in this tab to generate.");
+        return alert('There are no Pending forms in this tab to generate.');
       }
 
       const confirmGenerate = confirm(`Are you sure you want to generate PDFs for all ${pendingBills.length} Pending forms in "${activeTab}"?`);
@@ -1794,20 +1786,20 @@
         for (let i = 0; i < pendingBills.length; i++) {
           const bill = pendingBills[i];
           document.getElementById('loadingText').textContent = `Generating (${i + 1}/${pendingBills.length}): ${bill.tenantName}...`;
-          
+
           const doc = await generatePDFDoc(bill);
           document.getElementById('loadingText').textContent = `Uploading (${i + 1}/${pendingBills.length}): ${bill.tenantName}...`;
           bill.pdfUrl = await uploadPdfToDrive(bill, doc);
 
           bill.status = 'Generated';
-          renderSpreadsheet(); 
+          renderSpreadsheet();
           await syncToDatabase(bill, activeTab, 'update');
         }
-        
+
         alert(`Successfully generated and uploaded ${pendingBills.length} forms.`);
       } catch (error) {
         console.error(error);
-        alert("An error occurred during batch generation: " + error.message);
+        alert('An error occurred during batch generation: ' + error.message);
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
         document.getElementById('loadingOverlay').classList.remove('flex');
@@ -1815,12 +1807,12 @@
     });
 
     document.getElementById('batchDownloadZipBtn').addEventListener('click', async () => {
-      if (!activeTab) return alert("No active tab selected.");
+      if (!activeTab) return alert('No active tab selected.');
 
       const generatedBills = appData[activeTab].filter(b => b.pdfUrl && b.pdfUrl.trim() !== '');
-      
+
       if (generatedBills.length === 0) {
-        return alert("There are no generated PDFs in this tab to download. Please generate them first.");
+        return alert('There are no generated PDFs in this tab to download. Please generate them first.');
       }
 
       const confirmZip = confirm(`Are you sure you want to download a ZIP file containing ${generatedBills.length} generated PDFs?`);
@@ -1836,20 +1828,20 @@
 
         for (let i = 0; i < generatedBills.length; i++) {
           const bill = generatedBills[i];
-          
+
           try {
             document.getElementById('loadingText').textContent = `Downloading (${i + 1}/${generatedBills.length}): ${bill.tenantName}...`;
-            
+
             const response = await fetch(bill.pdfUrl);
-            if (!response.ok) throw new Error("Network response was not ok");
-            
+            if (!response.ok) throw new Error('Network response was not ok');
+
             const blob = await response.blob();
             const fileName = `Move Out Form - ${sanitizeFileName(bill.tenantName)}.pdf`;
             const propertyName = bill.property || activeTab;
             const monthName = getMonthFolderName(bill.moveOutDate);
-            const tenantFolder = sanitizeFileName(bill.tenantName || "Unknown Tenant");
+            const tenantFolder = sanitizeFileName(bill.tenantName || 'Unknown Tenant');
             const folderPath = `${propertyName}/${monthName}/${tenantFolder}/`;
-            
+
             zip.file(folderPath + fileName, blob);
             count++;
           } catch (err) {
@@ -1857,16 +1849,16 @@
           }
         }
 
-        if (count === 0) throw new Error("Could not download any PDF files.");
+        if (count === 0) throw new Error('Could not download any PDF files.');
 
         document.getElementById('loadingText').textContent = `Zipping files...`;
-        const content = await zip.generateAsync({ type: "blob" });
+        const content = await zip.generateAsync({ type: 'blob' });
         const zipFileName = `Move Out Forms - ${activeTab} - ${new Date().toISOString().split('T')[0]}.zip`;
         triggerDownloadUrl(URL.createObjectURL(content), zipFileName);
 
       } catch (error) {
         console.error(error);
-        alert("Error creating ZIP: " + error.message);
+        alert('Error creating ZIP: ' + error.message);
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
         document.getElementById('loadingOverlay').classList.remove('flex');
@@ -1874,11 +1866,11 @@
     });
 
     document.getElementById('batchDownloadImagesZipBtn').addEventListener('click', async () => {
-      if (!activeTab) return alert("No active tab selected.");
+      if (!activeTab) return alert('No active tab selected.');
 
       const bills = appData[activeTab] || [];
       if (bills.length === 0) {
-        return alert("There are no forms in this tab to export as images.");
+        return alert('There are no forms in this tab to export as images.');
       }
 
       const confirmZip = confirm(`Download a ZIP file containing ${bills.length} PNG form images from "${activeTab}"?`);
@@ -1900,23 +1892,23 @@
           const fileName = `Move Out Form - ${sanitizeFileName(bill.tenantName)}.png`;
           const propertyName = bill.property || activeTab;
           const monthName = getMonthFolderName(bill.moveOutDate);
-          const tenantFolder = sanitizeFileName(bill.tenantName || "Unknown Tenant");
+          const tenantFolder = sanitizeFileName(bill.tenantName || 'Unknown Tenant');
           const folderPath = `${propertyName}/${monthName}/${tenantFolder}/`;
 
           zip.file(folderPath + fileName, blob);
           count++;
         }
 
-        if (count === 0) throw new Error("Could not generate any image files.");
+        if (count === 0) throw new Error('Could not generate any image files.');
 
         document.getElementById('loadingText').textContent = `Zipping images...`;
-        const content = await zip.generateAsync({ type: "blob" });
+        const content = await zip.generateAsync({ type: 'blob' });
         const zipFileName = `Move Out Form Images - ${activeTab} - ${new Date().toISOString().split('T')[0]}.zip`;
         triggerDownloadUrl(URL.createObjectURL(content), zipFileName);
 
       } catch (error) {
         console.error(error);
-        alert("Error creating Images ZIP: " + error.message);
+        alert('Error creating Images ZIP: ' + error.message);
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
         document.getElementById('loadingOverlay').classList.remove('flex');
@@ -1933,32 +1925,27 @@
     };
 
     document.getElementById('clearCurrentTabBtn').addEventListener('click', async () => {
-      if (!activeTab) return alert("No active tab selected.");
-      
+      if (!activeTab) return alert('No active tab selected.');
+
       const confirmClear = confirm(`Are you sure you want to clear ALL data in the "${activeTab}" tab? This will wipe Google Sheets data.`);
-      
+
       if (confirmClear) {
         document.getElementById('loadingOverlay').classList.remove('hidden');
         document.getElementById('loadingOverlay').classList.add('flex');
         document.getElementById('loadingText').textContent = `Clearing tab ${activeTab}...`;
 
         try {
-          const res = await fetch(APPS_SCRIPT_URL, {
-            method: 'POST',
-            body: JSON.stringify({ action: 'clearTab', tabName: activeTab })
-          });
-          
-          const resData = await res.json();
-          
+          const resData = await postToAppsScript({ action: 'clearTab', tabName: activeTab });
+
           if (resData.success) {
             appData[activeTab] = [];
             renderSpreadsheet();
             alert(`Tab "${activeTab}" cleared.`);
           } else {
-            alert("Failed to clear: " + (resData.error || "Unknown"));
+            alert('Failed to clear: ' + (resData.error || 'Unknown'));
           }
         } catch (e) {
-          alert("Error clearing tab.");
+          alert('Error clearing tab: ' + e.message);
         } finally {
           document.getElementById('loadingOverlay').classList.add('hidden');
           document.getElementById('loadingOverlay').classList.remove('flex');
@@ -1968,10 +1955,10 @@
 
     document.getElementById('addFormBtn').addEventListener('click', async () => {
       const tenantName = document.getElementById('inputTenant').value;
-      if (!tenantName) return alert("Enter Tenant Name");
+      if (!tenantName) return alert('Enter Tenant Name');
 
       const property = document.getElementById('inputProperty').value;
-      if (!PROPERTIES.includes(property)) return alert("Please select a valid property.");
+      if (!PROPERTIES.includes(property)) return alert('Please select a valid property.');
 
       const targetTab = property;
       const unitNo = document.getElementById('inputUnitNo').value;
@@ -2026,7 +2013,7 @@
 
       appData[targetTab].push(newForm);
       document.getElementById('inputTenant').value = '';
-      if(addSigPad) addSigPad.clear();
+      if (addSigPad) addSigPad.clear();
 
       activeTab = targetTab;
       renderTabs();
@@ -2040,14 +2027,14 @@
       if (!file) return;
       document.getElementById('loadingOverlay').classList.remove('hidden');
       document.getElementById('loadingOverlay').classList.add('flex');
-      document.getElementById('loadingText').textContent = "Reading Excel File...";
+      document.getElementById('loadingText').textContent = 'Reading Excel File...';
 
       const reader = new FileReader();
       reader.onload = (evt) => {
         try {
           const data = new Uint8Array(evt.target.result);
           workbookCache = XLSX.read(data, { type: 'array', cellDates: true });
-          
+
           const sheetSelect = document.getElementById('sheetSelect');
           sheetSelect.innerHTML = '';
           workbookCache.SheetNames.forEach(sheetName => {
@@ -2058,11 +2045,11 @@
           });
           document.getElementById('sheetSelectionArea').classList.remove('hidden');
         } catch (error) {
-          alert("Error reading file.");
+          alert('Error reading file.');
         } finally {
           document.getElementById('loadingOverlay').classList.add('hidden');
           document.getElementById('loadingOverlay').classList.remove('flex');
-          document.getElementById('excelInput').value = ''; 
+          document.getElementById('excelInput').value = '';
         }
       };
       reader.readAsArrayBuffer(file);
@@ -2073,15 +2060,15 @@
       const selectedSheetName = document.getElementById('sheetSelect').value;
       document.getElementById('loadingOverlay').classList.remove('hidden');
       document.getElementById('loadingOverlay').classList.add('flex');
-      
+
       try {
         const worksheet = workbookCache.Sheets[selectedSheetName];
         const json = XLSX.utils.sheet_to_json(worksheet, { raw: true });
-        if (json.length === 0) return alert("Sheet empty.");
+        if (json.length === 0) return alert('Sheet empty.');
 
         for (let i = 0; i < json.length; i++) {
           document.getElementById('loadingText').textContent = `Uploading Data... (${i + 1}/${json.length})`;
-          
+
           const row = json[i];
           const rowKeys = Object.keys(row).reduce((acc, key) => {
             acc[key.trim().toUpperCase()] = row[key];
@@ -2118,7 +2105,7 @@
             chkBy: rowKeys['CHECKED BY'] || '',
             appBy: rowKeys['APPROVED BY'] || '',
             notes: rowKeys['NOTES'] || rowKeys['REMARKS'] || '',
-            mgmtSignature: '', 
+            mgmtSignature: '',
             status: 'Pending',
             pdfUrl: '',
             dateSent: ''
@@ -2129,15 +2116,15 @@
         }
 
         activeTab = DEFAULT_PROPERTY;
-        document.getElementById('searchInput').value = ''; 
-        document.getElementById('statusFilter').value = 'ALL'; 
-        renderTabs(); 
+        document.getElementById('searchInput').value = '';
+        document.getElementById('statusFilter').value = 'ALL';
+        renderTabs();
         renderSpreadsheet();
         document.getElementById('sheetSelectionArea').classList.add('hidden');
         workbookCache = null;
       } catch (error) {
         console.error(error);
-        alert("Error loading sheet.");
+        alert('Error loading sheet.');
       } finally {
         document.getElementById('loadingOverlay').classList.add('hidden');
         document.getElementById('loadingOverlay').classList.remove('flex');
